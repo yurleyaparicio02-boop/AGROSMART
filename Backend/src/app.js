@@ -5,9 +5,11 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 
 const authRoutes = require('./modules/auth/auth.routes');
+const fincaRoutes = require('./modules/fincas/finca.routes');
 
 const app = express();
 
+// 1. Primero van los middlewares globales (ANTES de cualquier ruta)
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
@@ -15,6 +17,7 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
+// 2. Rutas de diagnóstico
 app.get('/', (req, res) => {
   res.json({ message: 'Hola mundo - API AgroSmart activa', ok: true });
 });
@@ -55,12 +58,13 @@ app.get('/api/test', async (req, res) => {
   }
 });
 
-// Rutas de módulos funcionales
+// 3. Rutas de módulos funcionales (DESPUÉS de express.json())
 app.use('/api/auth', authRoutes);
+app.use('/api/fincas', fincaRoutes);
 
-// Manejador global de errores no controlados
+// 4. Manejador global de errores no controlados
 app.use((err, req, res, next) => {
-  console.error('❌ Error no controlado:', err.stack);
+  console.error('Error no controlado:', err.stack);
   res.status(err.status || 500).json({
     ok: false,
     message: err.message || 'Error interno del servidor'
