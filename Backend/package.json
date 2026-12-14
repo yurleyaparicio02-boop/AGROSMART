@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "seed": "node scripts/seed.js",
+    "init-roles": "node scripts/init-roles.js",
     "test": "node --test"
   },
   "keywords": [],

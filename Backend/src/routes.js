@@ -3,7 +3,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { createHash, randomBytes } = require('node:crypto');
 const { rateLimit } = require('express-rate-limit');
-const { Usuario, Finca, Asignacion, Rol, Sesion } = require('./models');
+const Usuario = require('./modules/usuarios/usuario.model');
+const Finca = require('./modules/fincas/finca.model');
+const Asignacion = require('./modules/fincas/usuarioFinca.model');
+const { Rol, Sesion } = require('./models');
 
 const router = express.Router();
 const dummyHash = bcrypt.hashSync('agrosmart-dummy-password', 10);
@@ -88,17 +91,23 @@ async function authenticate(req, res, next) {
   if (!user || !session) return failure(res, 401, 'Sesión inválida o expirada');
   req.auth = payload;
   req.session = session;
+  req.usuario = user;
   next();
 }
 
 async function findContext(userId, fincaId, rolId) {
   if (!fincaId || !rolId) return null;
-  const [assignment, farm, role] = await Promise.all([
-    Asignacion.findOne({ usuarioId: userId, fincaId, rolId, activo: true }),
-    Finca.findOne({ _id: fincaId, activo: true }),
+  const [user, farm, role] = await Promise.all([
+    Usuario.findOne({ _id: userId, activo: true }),
+    Finca.findOne({ _id: fincaId, activa: true }),
     Rol.findOne({ _id: rolId, activo: true })
   ]);
-  return assignment && farm && role ? { farm, role } : null;
+  if (!user || !farm || !role) return null;
+  if (user.rolGlobal === 'SuperAdmin' && role.nombre === 'SuperAdmin') return { farm, role };
+  const assignment = await Asignacion.findOne({
+    usuario: userId, finca: fincaId, rol: role.nombre, activo: true
+  });
+  return assignment ? { farm, role } : null;
 }
 
 function checkPermission(modulo, accion) {
@@ -134,13 +143,10 @@ router.post('/auth/login', loginLimiter, async (req, res) => {
   if (!user || !valid) return failure(res, 401, 'Credenciales incorrectas');
 
   secret();
-  const assignments = await Asignacion.find({ usuarioId: user._id, activo: true });
-  const roles = await Rol.find({ _id: { $in: assignments.map(item => item.rolId) }, activo: true });
-  const roleIds = new Set(roles.map(role => String(role._id)));
-  const farms = await Finca.find({
-    _id: { $in: assignments.filter(item => roleIds.has(String(item.rolId))).map(item => item.fincaId) },
-    activo: true
-  });
+  const assignments = await Asignacion.find({ usuario: user._id, activo: true }).populate('finca');
+  const roles = await Rol.find({ nombre: { $in: assignments.map(item => item.rol) }, activo: true });
+  const roleNames = new Set(roles.map(role => role.nombre));
+  const assignedFarms = assignments.filter(item => item.finca && item.finca.activa && roleNames.has(item.rol));
   const refresh = newRefresh();
   const session = await Sesion.create({
     usuarioId: user._id,
@@ -148,10 +154,14 @@ router.post('/auth/login', loginLimiter, async (req, res) => {
     expiraEn: new Date(Date.now() + sessionDurationMs)
   });
   setRefreshCookie(res, refresh, session.expiraEn);
+  const accessToken = signToken(user._id, session._id);
   return res.json({
     ok: true,
-    accessToken: signToken(user._id, session._id),
-    fincas: farms.map(farm => ({ id: farm.id, nombre: farm.nombre }))
+    accessToken,
+    token: accessToken,
+    usuario: { id: user.id, nombre: user.nombre, email: user.email, rolGlobal: user.rolGlobal },
+    fincas: assignedFarms.map(item => ({ id: item.finca.id, nombre: item.finca.nombre })),
+    fincasAsignadas: assignedFarms.map(item => ({ finca: item.finca, rol: item.rol }))
   });
 });
 
@@ -205,37 +215,22 @@ router.post('/auth/seleccionar-finca', authenticate, async (req, res) => {
   if (typeof fincaId !== 'string' || !objectIdPattern.test(fincaId)) {
     return failure(res, 400, 'Identificador de finca inválido');
   }
-  const assignment = await Asignacion.findOne({ usuarioId: req.auth.sub, fincaId, activo: true });
-  const context = assignment && await findContext(req.auth.sub, fincaId, assignment.rolId);
+  const assignment = await Asignacion.findOne({ usuario: req.auth.sub, finca: fincaId, activo: true });
+  const roleName = req.usuario.rolGlobal === 'SuperAdmin' ? 'SuperAdmin' : assignment && assignment.rol;
+  const role = roleName && await Rol.findOne({ nombre: roleName, activo: true });
+  const context = role && await findContext(req.auth.sub, fincaId, role._id);
   if (!context) return failure(res, 403, 'No tiene acceso a esta finca');
 
   const session = await Sesion.findOneAndUpdate({
     _id: req.session._id, usuarioId: req.auth.sub, expiraEn: { $gt: new Date() }
-  }, { $set: { fincaId: context.farm._id, rolId: assignment.rolId } }, { returnDocument: 'after' });
+  }, { $set: { fincaId: context.farm._id, rolId: role._id } }, { returnDocument: 'after' });
   if (!session) return failure(res, 401, 'Sesión inválida o expirada');
   return res.json({
     ok: true,
     accessToken: signToken(req.auth.sub, session._id, {
-      fincaId: context.farm.id, rolId: String(assignment.rolId)
+      fincaId: context.farm.id, rolId: String(role._id)
     })
   });
 });
 
-router.get('/fincas/:id', authenticate, async (req, res, next) => {
-  if (!objectIdPattern.test(req.params.id)) return failure(res, 400, 'Identificador de finca inválido');
-  const { fincaId, rolId } = req.auth;
-  if (typeof fincaId !== 'string' || typeof rolId !== 'string' ||
-      !objectIdPattern.test(fincaId) || !objectIdPattern.test(rolId) ||
-      fincaId.toLowerCase() !== req.params.id.toLowerCase() ||
-      String(req.session.fincaId) !== fincaId || String(req.session.rolId) !== rolId) {
-    return failure(res, 403, 'No tiene acceso a esta finca');
-  }
-  req.farmContext = await findContext(req.auth.sub, fincaId, rolId);
-  if (!req.farmContext) return failure(res, 403, 'No tiene acceso a esta finca');
-  next();
-}, checkPermission('fincas', 'R'), (req, res) => {
-  const farm = req.farmContext.farm;
-  return res.json({ ok: true, finca: { id: farm.id, nombre: farm.nombre, ubicacion: farm.ubicacion } });
-});
-
-module.exports = router;
+module.exports = { router, authenticate, findContext, checkPermission };

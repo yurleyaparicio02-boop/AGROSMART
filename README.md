@@ -143,41 +143,28 @@ Edita `Backend/.env` con tu URI de MongoDB y un `JWT_SECRET` aleatorio y seguro.
 ### 4. Instalar dependencias y ejecutar el servidor
 ```powershell
 npm install
+npm run init-roles
 npm run dev
 ```
 El servidor quedará escuchando en `http://localhost:3000`.
 * **Verificación de salud:** `GET http://localhost:3000/api/health`
-
 ### Autenticación y fincas
 
-El backend requiere documentos en `usuarios`, `fincas`, `roles` y `usuariosfincas`: el usuario debe estar activo y tener la contraseña almacenada como hash bcrypt; la asignación activa debe referenciar una finca y un rol activos. Actualmente no hay rutas de registro ni carga inicial de estos datos.
+Ejecuta `npm run init-roles` una vez en cada base de datos antes de usar las rutas protegidas. Crea los roles base ausentes sin modificar roles existentes. Las asignaciones de `Backend` conservan sus campos `usuario`, `finca` y `rol`; el nombre del rol debe corresponder a un documento activo en `roles`.
 
-Para preparar **solo una base local de desarrollo**, genera un hash bcrypt desde `Backend`:
+Los tokens emitidos antes de esta integración no incluyen una sesión revocable y dejan de ser válidos; los usuarios deben iniciar sesión nuevamente.
 
-```powershell
-node -e "require('bcryptjs').hash('solo-para-pruebas', 12).then(console.log)"
-```
-
-En `mongosh`, conectado a la base local configurada en `MONGODB_URI`, sustituye `<hash-generado>` por el resultado y ejecuta:
-
-```javascript
-const usuario = db.usuarios.insertOne({ nombre: 'Prueba', email: 'prueba@example.invalid', password: '<hash-generado>', activo: true });
-const finca = db.fincas.insertOne({ nombre: 'Finca de prueba', ubicacion: 'Local', activo: true });
-const rol = db.roles.insertOne({ nombre: 'lector', activo: true, permisos: [{ modulo: 'fincas', accion: 'R' }] });
-db.usuariosfincas.insertOne({ usuarioId: usuario.insertedId, fincaId: finca.insertedId, rolId: rol.insertedId, activo: true });
-```
-
-El correo y la contraseña de ejemplo son exclusivamente para desarrollo. Las asignaciones existentes deben referenciar un documento de `roles` activo; un identificador de rol sin documento no concede acceso.
+El proyecto incluye `npm run seed` para datos de prueba, pero **elimina todos los usuarios, fincas y asignaciones existentes**. No lo ejecutes sobre una base de datos compartida o con datos que deban conservarse.
 
 1. `POST /api/auth/login` con `{"email":"usuario@ejemplo.com","password":"<contraseña>"}` devuelve `accessToken` y `fincas` asignadas y activas, y establece una cookie de renovación.
 2. `POST /api/auth/seleccionar-finca`, con `Authorization: Bearer <accessToken>` y `{"fincaId":"<id>"}`, valida la asignación y devuelve otro `accessToken` con el contexto autorizado.
-3. `GET /api/fincas/<id>`, con el token del paso anterior, consulta la finca seleccionada si el rol activo tiene el permiso `{ modulo: "fincas", accion: "R" }`. Sin sesión válida responde `401`; sin asignación, contexto o permiso válido responde `403`.
+3. `GET /api/fincas/<id>`, con el token del paso anterior, consulta la finca seleccionada si el rol activo tiene el permiso `{ modulo: "fincas", accion: "R" }`. Sin sesión válida responde `401`; sin asignación, contexto o permiso válido responde `403`. Los clientes anteriores deben actualizarse para seleccionar la finca antes de consultar su detalle.
 4. `POST /api/auth/refresh`, con la cookie y la cabecera `X-AgroSmart-Request: 1`, rota la cookie y devuelve un nuevo `accessToken`. Si el contexto deja de ser válido, devuelve `fincaId: null` y se debe seleccionar una finca nuevamente.
 5. `POST /api/auth/logout`, con la misma cookie y cabecera, revoca la sesión y borra la cookie. Los tokens de acceso de esa sesión dejan de funcionar inmediatamente.
 
-Los tokens de acceso duran 15 minutos y las sesiones tienen una duración máxima de siete días desde el ingreso. La cookie es `HttpOnly`, `SameSite=Strict` y `Secure`, salvo en `NODE_ENV=development` o `test`. Los clientes deben conservarla y enviar la cabecera indicada; si se habilita CORS, deben permitirse únicamente orígenes confiables.
+Los tokens de acceso duran 15 minutos y las sesiones tienen una duración máxima de siete días desde el ingreso. La cookie es `HttpOnly`, `SameSite=Strict` y `Secure`, salvo en `NODE_ENV=development` o `test`. Los clientes deben conservarla y enviar la cabecera indicada; cualquier configuración de CORS con credenciales debe permitir únicamente orígenes confiables.
 
-El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos está aplicada a la ruta de finca disponible; las futuras rutas deberán declarar sus propios permisos. Todavía no están implementados registro, administración de roles ni auditoría.
+El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos se aplica al detalle y las asignaciones de fincas; las futuras rutas deberán declarar sus propios permisos. La administración de roles y la auditoría aún no están implementadas.
 
 ### Pruebas automatizadas
 
