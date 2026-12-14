@@ -96,35 +96,36 @@ backend/
     └── auth-fincas.test.js # Pruebas de ingreso y permisos por finca
 ```
 
-Otras carpetas de la raíz del repositorio: `docs/` (documentación), `frontend/` (interfaz Vue 3 + Vite con login y paneles por rol) y `cultivos-app/` (`docker-compose.yml` local).
+Otras carpetas de la raíz del repositorio: `docs/` (documentación), `frontend/` y `cultivos-app/` (sin implementar).
 
 ---
 
 ## Requisitos
 
-1. **Node.js:** Versión `20.19.0` o superior y `npm`.
-2. **Base de datos MongoDB:** MongoDB Atlas (cluster gratuito) o MongoDB local con Docker (`docker compose -f .\cultivos-app\docker-compose.yml up -d`).
+1. **Node.js** 18.x o 20.x LTS y `npm`.
+2. **Una base MongoDB de prueba.** Ya se probó con MongoDB Atlas (cluster gratuito).
 3. **Git.**
-4. **Cliente HTTP:** Thunder Client, Postman o curl.
+4. **Un cliente HTTP** (Thunder Client, Postman o curl).
+
+*Docker no es necesario para lo que funciona hoy.*
 
 ---
 
 ## Instalación y ejecución
 
 ### 1. Clonar el repositorio y cambiar a la rama de entrega
-```powershell
+```bash
 git clone <URL_DEL_REPOSITORIO>
-cd AGROSMART
-git checkout Backend
-cd Backend
+cd <carpeta-del-repositorio>
+git checkout backend
+cd backend
 ```
 
 ### 2. Configurar variables de entorno
-Crea el archivo `.env` a partir de la plantilla si todavía no existe:
-```powershell
-Copy-Item .env.example .env
+```bash
+cp .env.example .env
 ```
-Edita `Backend/.env` con tu URI de MongoDB y un `JWT_SECRET` aleatorio y seguro (no uses claves de ejemplo en producción ni subas `.env` al repositorio):
+Edita `.env` con valores **de prueba**. Nunca subas credenciales reales:
 ```env
 PORT=3000
 MONGODB_URI=mongodb+srv://<usuario>:<clave>@<cluster>.mongodb.net/agrosmart
@@ -134,51 +135,25 @@ NODE_ENV=development
 ```
 Para una base local, usa `mongodb://localhost:27017/agrosmart`. El archivo `.env` está en `.gitignore`.
 
-### 3. Instalar dependencias, inicializar roles y ejecutar el servidor
-```powershell
+### 3. Instalar dependencias y cargar datos de prueba
+```bash
 npm install
-npm run init-roles
+node scripts/seed.js
+```
+
+### 4. Iniciar el servidor
+```bash
 npm run dev
 ```
-El servidor quedará escuchando en `http://localhost:3000`.
+El servidor queda en `http://localhost:3000`.
 
-### 4. Verificar
+### 5. Verificar
 `GET http://localhost:3000/api/health` debe responder:
 ```json
 { "ok": true, "service": "AgroSmart API", "db": "connected" }
 ```
 
 **Si la conexión a MongoDB falla** (por ejemplo, si `MONGODB_URI` no empieza por `mongodb://` o `mongodb+srv://`), el servidor sigue activo en modo degradado, muestra el error en la consola y `/api/health` responde 503 con `"db": "disconnected"`. Corrige `MONGODB_URI` y reinicia.
-
-### Autenticación y fincas
-
-Ejecuta `npm run init-roles` una vez en cada base de datos antes de usar las rutas protegidas. Crea los roles base ausentes sin modificar roles existentes. Las asignaciones de `Backend` conservan sus campos `usuario`, `finca` y `rol`; el nombre del rol debe corresponder a un documento activo en `roles`.
-
-Los tokens emitidos antes de esta integración no incluyen una sesión revocable y dejan de ser válidos; los usuarios deben iniciar sesión nuevamente.
-
-El proyecto incluye `npm run seed` para datos de prueba, pero **elimina todos los usuarios, fincas y asignaciones existentes**. No lo ejecutes sobre una base de datos compartida o con datos que deban conservarse.
-
-1. `POST /api/auth/login` con `{"email":"usuario@ejemplo.com","password":"<contraseña>"}` devuelve `accessToken` y `fincas` asignadas y activas, y establece una cookie de renovación.
-2. `POST /api/auth/seleccionar-finca`, con `Authorization: Bearer <accessToken>` y `{"fincaId":"<id>"}`, valida la asignación y devuelve otro `accessToken` con el contexto autorizado.
-3. `GET /api/fincas/<id>`, con el token del paso anterior, consulta la finca seleccionada si el rol activo tiene el permiso `{ modulo: "fincas", accion: "R" }`. Sin sesión válida responde `401`; sin asignación, contexto o permiso válido responde `403`. Los clientes anteriores deben actualizarse para seleccionar la finca antes de consultar su detalle.
-4. `POST /api/auth/refresh`, con la cookie y la cabecera `X-AgroSmart-Request: 1`, rota la cookie y devuelve un nuevo `accessToken`. Si el contexto deja de ser válido, devuelve `fincaId: null` y se debe seleccionar una finca nuevamente.
-5. `POST /api/auth/logout`, con la misma cookie y cabecera, revoca la sesión y borra la cookie. Los tokens de acceso de esa sesión dejan de funcionar inmediatamente. Si la cookie falta o ya no corresponde a una sesión, responde `401`.
-
-El correo de registro admite hasta 50 caracteres y la contraseña entre 6 caracteres y 72 bytes UTF-8. Las contraseñas anteriores que superen 72 bytes deben cambiarse antes de poder iniciar sesión; aún no existe una ruta de restablecimiento.
-
-Los tokens de acceso duran 15 minutos y las sesiones tienen una duración máxima de siete días desde el ingreso. La cookie es `HttpOnly`, `SameSite=Strict` y `Secure`, salvo en `NODE_ENV=development` o `test`. Los clientes deben conservarla y enviar la cabecera indicada; cualquier configuración de CORS con credenciales debe permitir únicamente orígenes confiables.
-
-El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos se aplica al detalle y las asignaciones de fincas: crear requiere `C` y actualizar requiere `U` en `usuarios-fincas`. Las futuras rutas deberán declarar sus propios permisos. La administración de roles y la auditoría aún no están implementadas.
-
-### Pruebas automatizadas
-
-Desde `Backend`, con MongoDB local disponible en el puerto 27017:
-
-```powershell
-npm test
-```
-
-Las pruebas crean y eliminan una base de datos temporal con nombre aleatorio. Para usar otro servidor de pruebas, define `TEST_MONGODB_URI`; utiliza únicamente un servidor donde esté permitido crear y eliminar bases de datos de prueba. La base configurada por `MONGODB_URI` no se utiliza.
 
 ---
 

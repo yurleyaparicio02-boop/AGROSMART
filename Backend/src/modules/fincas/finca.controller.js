@@ -2,7 +2,6 @@ const { validationResult } = require('express-validator');
 const Finca = require('./finca.model');
 const UsuarioFinca = require('./usuarioFinca.model');
 const Usuario = require('../usuarios/usuario.model');
-const { hasPermission, forbiddenAction } = require('../../routes');
 
 // POST /api/fincas (RF-108 - Crear finca de prueba; asigna automáticamente al creador como AdminFinca)
 const crearFinca = async (req, res, next) => {
@@ -130,7 +129,6 @@ const asignarUsuarioAFinca = async (req, res, next) => {
     });
 
     if (asignacionExistente) {
-      if (!hasPermission(req.farmContext.role, 'usuarios-fincas', 'U')) return forbiddenAction(res);
       asignacionExistente.rol = rol;
       asignacionExistente.activo = true;
       await asignacionExistente.save();
@@ -146,7 +144,6 @@ const asignarUsuarioAFinca = async (req, res, next) => {
       });
     }
 
-    if (!hasPermission(req.farmContext.role, 'usuarios-fincas', 'C')) return forbiddenAction(res);
     const nuevaAsignacion = await UsuarioFinca.create({
       usuario: usuarioDestino._id,
       finca: fincaId,

@@ -6,9 +6,8 @@ const {
   obtenerFincaPorId,
   asignarUsuarioAFinca
 } = require('./finca.controller');
-const { verificarToken, soloSuperAdmin } = require('../../middleware/auth.middleware');
+const { verificarToken } = require('../../middleware/auth.middleware');
 const { verificarAccesoFinca } = require('../../middleware/finca.middleware');
-const { checkPermission } = require('../../routes');
 
 const router = express.Router();
 
@@ -17,7 +16,6 @@ router.use(verificarToken);
 
 router.post(
   '/',
-  soloSuperAdmin,
   [
     body('nombre').trim().notEmpty().withMessage('El nombre de la finca es obligatorio'),
     body('ubicacion').trim().notEmpty().withMessage('La ubicación es obligatoria'),
@@ -29,13 +27,12 @@ router.post(
 router.get('/', listarMisFincas);
 
 // Consulta de detalle de una finca: valida que el usuario pertenezca a esa finca
-router.get('/:fincaId', verificarAccesoFinca(), checkPermission('fincas', 'R'), obtenerFincaPorId);
+router.get('/:fincaId', verificarAccesoFinca(), obtenerFincaPorId);
 
 // Asignación de usuarios a finca: solo SuperAdmin o AdminFinca de esa finca
 router.post(
   '/:fincaId/asignaciones',
-  verificarAccesoFinca(),
-  checkPermission('usuarios-fincas', 'C', 'U'),
+  verificarAccesoFinca(['AdminFinca']),
   [
     body('emailUsuario').isEmail().withMessage('Debe indicar un correo válido de usuario'),
     body('rol')
