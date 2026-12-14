@@ -110,7 +110,7 @@ cultivos-app/
 
 Antes de instalar el proyecto en tu entorno local, asegúrate de contar con:
 
-1. **Node.js:** Versión `18.x` o `20.x` LTS instalada.
+1. **Node.js:** Versión `20.19.0` o superior.
 2. **Gestor de paquetes:** `npm` (incluido con Node.js).
 3. **Docker y Docker Compose:** Necesarios para levantar MongoDB configurado como *Replica Set* (`rs0`), indispensable para ejecutar las transacciones atómicas de inventarios y ventas. *(Opcionalmente, puedes usar una URI de MongoDB Atlas).*
 4. **Git:** Para clonar el repositorio y gestionar ramas de trabajo.
@@ -121,47 +121,62 @@ Antes de instalar el proyecto en tu entorno local, asegúrate de contar con:
 ## Instrucciones de Instalación y Ejecución
 
 ### 1. Clonar el repositorio
-```bash
+```powershell
 git clone <URL_DEL_REPOSITORIO>
-cd cultivos-app
+cd AGROSMART
 ```
 
 ### 2. Levantar la base de datos local con Docker
 Inicia el contenedor de MongoDB con soporte de transacciones:
-```bash
-docker-compose up -d
+```powershell
+docker compose -f .\cultivos-app\docker-compose.yml up -d
 ```
 
 ### 3. Configurar variables de entorno del backend
-Crea el archivo `.env` a partir de la plantilla `.env.example` dentro de la carpeta `backend/`:
-```bash
-cd backend
-cp .env.example .env
+Crea el archivo `.env` a partir de la plantilla si todavía no existe:
+```powershell
+cd .\Backend
+Copy-Item .env.example .env
 ```
-Edita `backend/.env` con tus valores locales:
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/agrosmart?replicaSet=rs0&directConnection=true
-JWT_SECRET=clave_secreta_acceso_desarrollo
-JWT_REFRESH_SECRET=clave_secreta_refresh_desarrollo
-NODE_ENV=development
-```
+Edita `Backend/.env` con tu URI de MongoDB y un `JWT_SECRET` aleatorio y seguro. No uses las claves de ejemplo en producción ni compartas el archivo `.env`.
 
-### 4. Instalar dependencias y cargar datos iniciales (Seed)
-```bash
+### 4. Instalar dependencias y ejecutar el servidor
+```powershell
 npm install
-node scripts/seed.js
-```
-
-### 5. Ejecutar el servidor en modo desarrollo
-```bash
+npm run init-roles
 npm run dev
 ```
 El servidor quedará escuchando en `http://localhost:3000`.
 * **Verificación de salud:** `GET http://localhost:3000/api/health`
-* **Documentación interactiva (Swagger):** `http://localhost:3000/api-docs`
+### Autenticación y fincas
 
-*(Nota: Cuando se habilite el módulo frontend, se ejecutará desde la carpeta `frontend/` con `npm install` y `npm run dev` utilizando el proxy configurado hacia `/api`).*
+Ejecuta `npm run init-roles` una vez en cada base de datos antes de usar las rutas protegidas. Crea los roles base ausentes sin modificar roles existentes. Las asignaciones de `Backend` conservan sus campos `usuario`, `finca` y `rol`; el nombre del rol debe corresponder a un documento activo en `roles`.
+
+Los tokens emitidos antes de esta integración no incluyen una sesión revocable y dejan de ser válidos; los usuarios deben iniciar sesión nuevamente.
+
+El proyecto incluye `npm run seed` para datos de prueba, pero **elimina todos los usuarios, fincas y asignaciones existentes**. No lo ejecutes sobre una base de datos compartida o con datos que deban conservarse.
+
+1. `POST /api/auth/login` con `{"email":"usuario@ejemplo.com","password":"<contraseña>"}` devuelve `accessToken` y `fincas` asignadas y activas, y establece una cookie de renovación.
+2. `POST /api/auth/seleccionar-finca`, con `Authorization: Bearer <accessToken>` y `{"fincaId":"<id>"}`, valida la asignación y devuelve otro `accessToken` con el contexto autorizado.
+3. `GET /api/fincas/<id>`, con el token del paso anterior, consulta la finca seleccionada si el rol activo tiene el permiso `{ modulo: "fincas", accion: "R" }`. Sin sesión válida responde `401`; sin asignación, contexto o permiso válido responde `403`. Los clientes anteriores deben actualizarse para seleccionar la finca antes de consultar su detalle.
+4. `POST /api/auth/refresh`, con la cookie y la cabecera `X-AgroSmart-Request: 1`, rota la cookie y devuelve un nuevo `accessToken`. Si el contexto deja de ser válido, devuelve `fincaId: null` y se debe seleccionar una finca nuevamente.
+5. `POST /api/auth/logout`, con la misma cookie y cabecera, revoca la sesión y borra la cookie. Los tokens de acceso de esa sesión dejan de funcionar inmediatamente. Si la cookie falta o ya no corresponde a una sesión, responde `401`.
+
+El correo de registro admite hasta 50 caracteres y la contraseña entre 6 caracteres y 72 bytes UTF-8. Las contraseñas anteriores que superen 72 bytes deben cambiarse antes de poder iniciar sesión; aún no existe una ruta de restablecimiento.
+
+Los tokens de acceso duran 15 minutos y las sesiones tienen una duración máxima de siete días desde el ingreso. La cookie es `HttpOnly`, `SameSite=Strict` y `Secure`, salvo en `NODE_ENV=development` o `test`. Los clientes deben conservarla y enviar la cabecera indicada; cualquier configuración de CORS con credenciales debe permitir únicamente orígenes confiables.
+
+El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos se aplica al detalle y las asignaciones de fincas: crear requiere `C` y actualizar requiere `U` en `usuarios-fincas`. Las futuras rutas deberán declarar sus propios permisos. La administración de roles y la auditoría aún no están implementadas.
+
+### Pruebas automatizadas
+
+Desde `Backend`, con MongoDB local disponible en el puerto 27017:
+
+```powershell
+npm test
+```
+
+Las pruebas crean y eliminan una base de datos temporal con nombre aleatorio. Para usar otro servidor de pruebas, define `TEST_MONGODB_URI`; utiliza únicamente un servidor donde esté permitido crear y eliminar bases de datos de prueba. La base configurada por `MONGODB_URI` no se utiliza.
 
 ---
 
