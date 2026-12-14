@@ -110,17 +110,24 @@ async function findContext(userId, fincaId, rolId) {
   return assignment ? { farm, role } : null;
 }
 
-function checkPermission(modulo, accion) {
+function hasPermission(role, modulo, accion) {
+  return role.permisos.some(permission => permission.modulo === modulo && permission.accion === accion);
+}
+
+function forbiddenAction(res) {
+  return res.status(403).json({
+    ok: false,
+    error: {
+      code: 'FORBIDDEN_ACTION',
+      message: 'No tiene permisos suficientes para realizar esta acción en este módulo.'
+    }
+  });
+}
+
+function checkPermission(modulo, ...acciones) {
   return (req, res, next) => {
-    if (!req.farmContext.role.permisos.some(permission =>
-      permission.modulo === modulo && permission.accion === accion)) {
-      return res.status(403).json({
-        ok: false,
-        error: {
-          code: 'FORBIDDEN_ACTION',
-          message: 'No tiene permisos suficientes para realizar esta acción en este módulo.'
-        }
-      });
+    if (!acciones.some(accion => hasPermission(req.farmContext.role, modulo, accion))) {
+      return forbiddenAction(res);
     }
     next();
   };
@@ -203,10 +210,13 @@ router.post('/auth/refresh', checkCookieRequest, async (req, res) => {
 
 router.post('/auth/logout', checkCookieRequest, async (req, res) => {
   const refresh = req.cookies[cookieName];
-  if (typeof refresh === 'string' && refreshPattern.test(refresh)) {
-    await Sesion.deleteOne({ refreshHash: hashRefresh(refresh) });
+  if (typeof refresh !== 'string' || !refreshPattern.test(refresh)) {
+    res.clearCookie(cookieName, cookieOptions);
+    return failure(res, 401, 'Sesión inválida o expirada');
   }
+  const result = await Sesion.deleteOne({ refreshHash: hashRefresh(refresh) });
   res.clearCookie(cookieName, cookieOptions);
+  if (!result.deletedCount) return failure(res, 401, 'Sesión inválida o expirada');
   return res.json({ ok: true });
 });
 
@@ -233,4 +243,4 @@ router.post('/auth/seleccionar-finca', authenticate, async (req, res) => {
   });
 });
 
-module.exports = { router, authenticate, findContext, checkPermission };
+module.exports = { router, authenticate, findContext, checkPermission, hasPermission, forbiddenAction };

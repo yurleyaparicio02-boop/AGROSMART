@@ -35,7 +35,7 @@ router.get('/:fincaId', verificarAccesoFinca(), checkPermission('fincas', 'R'), 
 router.post(
   '/:fincaId/asignaciones',
   verificarAccesoFinca(),
-  checkPermission('usuarios-fincas', 'C'),
+  checkPermission('usuarios-fincas', 'C', 'U'),
   [
     body('emailUsuario').isEmail().withMessage('Debe indicar un correo válido de usuario'),
     body('rol')

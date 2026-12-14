@@ -23,6 +23,7 @@ let assignment;
 let role;
 let initialToken;
 let farmToken;
+let adminToken;
 let refreshCookie;
 let databaseCreated = false;
 
@@ -155,6 +156,7 @@ test('conserva listado, perfil y registro exclusivo del SuperAdmin', async () =>
     method: 'POST', body: { email: admin.email, password: 'clave-de-prueba' }
   });
   assert.equal(login.status, 200);
+  adminToken = login.body.accessToken;
   assert.equal((await request('/auth/register', { method: 'POST', token: login.body.accessToken, body })).status, 201);
   const selected = await request('/auth/seleccionar-finca', {
     method: 'POST', token: login.body.accessToken, body: { fincaId: String(farm._id) }
@@ -173,6 +175,22 @@ test('conserva listado, perfil y registro exclusivo del SuperAdmin', async () =>
   assert.equal(switched.status, 200);
   assert.equal((await request(`/fincas/${farm._id}`, { token: selected.body.accessToken })).status, 403);
   assert.equal((await request(`/fincas/${otherFarm._id}`, { token: switched.body.accessToken })).status, 200);
+});
+
+test('el registro aplica los límites de ingreso en correo y contraseña', async () => {
+  const body = { nombre: 'Limite', email: 'limite@example.invalid', password: 'clave-de-prueba' };
+  for (const invalid of [
+    { ...body, email: `${'a'.repeat(39)}@example.com` },
+    { ...body, email: ['limite@example.invalid'] },
+    { ...body, password: 'é'.repeat(37) }
+  ]) {
+    assert.equal((await request('/auth/register', { method: 'POST', token: adminToken, body: invalid })).status, 400);
+  }
+  body.password = 'é'.repeat(36);
+  assert.equal((await request('/auth/register', { method: 'POST', token: adminToken, body })).status, 201);
+  assert.equal((await request('/auth/login', {
+    method: 'POST', body: { email: body.email, password: body.password }
+  })).status, 200);
 });
 
 test('renovación exige cabecera CSRF y rota la cookie una sola vez', async () => {
@@ -208,6 +226,15 @@ test('se comprueban permisos dinámicos y estado del rol', async () => {
     method: 'POST', token: farmToken, body: { emailUsuario: user.email, rol: 'Consulta' }
   });
   assert.equal(update.status, 403);
+  await Rol.updateOne({ _id: role._id }, {
+    permisos: [{ modulo: 'fincas', accion: 'R' }, { modulo: 'usuarios-fincas', accion: 'U' }]
+  });
+  assert.equal((await request(`/fincas/${farm._id}/asignaciones`, {
+    method: 'POST', token: farmToken, body: { emailUsuario: 'nuevo@example.invalid', rol: 'Consulta' }
+  })).status, 200);
+  assert.equal((await request(`/fincas/${farm._id}/asignaciones`, {
+    method: 'POST', token: farmToken, body: { emailUsuario: admin.email, rol: 'Consulta' }
+  })).status, 403);
 });
 
 test('cambio de rol o desactivación de finca invalida el contexto', async () => {
@@ -232,11 +259,13 @@ test('revocación de asignación invalida el acceso y el contexto renovado', asy
 
 test('logout revoca inmediatamente el token y la cookie', async () => {
   assert.equal((await request('/auth/logout', { method: 'POST', cookie: refreshCookie })).status, 403);
+  assert.equal((await request('/auth/logout', { method: 'POST', csrf: true })).status, 401);
   const logout = await request('/auth/logout', { method: 'POST', cookie: refreshCookie, csrf: true });
   assert.equal(logout.status, 200);
   assert.match(logout.setCookie, /Expires=Thu, 01 Jan 1970/i);
   assert.equal((await request('/auth/me', { token: initialToken })).status, 401);
   assert.equal((await request('/auth/refresh', { method: 'POST', cookie: refreshCookie, csrf: true })).status, 401);
+  assert.equal((await request('/auth/logout', { method: 'POST', cookie: refreshCookie, csrf: true })).status, 401);
 });
 
 test('un usuario desactivado no puede usar o renovar su sesión', async () => {

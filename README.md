@@ -160,11 +160,13 @@ El proyecto incluye `npm run seed` para datos de prueba, pero **elimina todos lo
 2. `POST /api/auth/seleccionar-finca`, con `Authorization: Bearer <accessToken>` y `{"fincaId":"<id>"}`, valida la asignación y devuelve otro `accessToken` con el contexto autorizado.
 3. `GET /api/fincas/<id>`, con el token del paso anterior, consulta la finca seleccionada si el rol activo tiene el permiso `{ modulo: "fincas", accion: "R" }`. Sin sesión válida responde `401`; sin asignación, contexto o permiso válido responde `403`. Los clientes anteriores deben actualizarse para seleccionar la finca antes de consultar su detalle.
 4. `POST /api/auth/refresh`, con la cookie y la cabecera `X-AgroSmart-Request: 1`, rota la cookie y devuelve un nuevo `accessToken`. Si el contexto deja de ser válido, devuelve `fincaId: null` y se debe seleccionar una finca nuevamente.
-5. `POST /api/auth/logout`, con la misma cookie y cabecera, revoca la sesión y borra la cookie. Los tokens de acceso de esa sesión dejan de funcionar inmediatamente.
+5. `POST /api/auth/logout`, con la misma cookie y cabecera, revoca la sesión y borra la cookie. Los tokens de acceso de esa sesión dejan de funcionar inmediatamente. Si la cookie falta o ya no corresponde a una sesión, responde `401`.
+
+El correo de registro admite hasta 50 caracteres y la contraseña entre 6 caracteres y 72 bytes UTF-8. Las contraseñas anteriores que superen 72 bytes deben cambiarse antes de poder iniciar sesión; aún no existe una ruta de restablecimiento.
 
 Los tokens de acceso duran 15 minutos y las sesiones tienen una duración máxima de siete días desde el ingreso. La cookie es `HttpOnly`, `SameSite=Strict` y `Secure`, salvo en `NODE_ENV=development` o `test`. Los clientes deben conservarla y enviar la cabecera indicada; cualquier configuración de CORS con credenciales debe permitir únicamente orígenes confiables.
 
-El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos se aplica al detalle y las asignaciones de fincas; las futuras rutas deberán declarar sus propios permisos. La administración de roles y la auditoría aún no están implementadas.
+El inicio de sesión permite 10 intentos por IP cada 15 minutos, con contador en memoria local: para varios procesos se requiere un almacenamiento compartido y configurar de forma segura los proxies del despliegue. La comprobación de permisos se aplica al detalle y las asignaciones de fincas: crear requiere `C` y actualizar requiere `U` en `usuarios-fincas`. Las futuras rutas deberán declarar sus propios permisos. La administración de roles y la auditoría aún no están implementadas.
 
 ### Pruebas automatizadas
 
