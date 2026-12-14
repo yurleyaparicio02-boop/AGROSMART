@@ -1,0 +1,41 @@
+:root {
+  /* Paleta natural Agro Activas */
+  --verde-bosque: #1b4332;
+  --verde-principal: #2d6a4f;
+  --verde-hoja: #40916c;
+  --verde-suave: #d8f3dc;
+  --verde-menta-claro: #eef7f1;
+
+  --beige-fondo: #f7f4ec;
+  --beige-borde: #e3dccb;
+  --tierra-texto: #5c5346;
+
+  --blanco-puro: #ffffff;
+  --texto-oscuro: #1f2922;
+  --texto-secundario: #4b5850;
+
+  --error-fondo: #fef2f2;
+  --error-borde: #fecaca;
+  --error-texto: #b91c1c;
+
+  --exito-fondo: #ecfdf5;
+  --exito-texto: #047857;
+
+  --sombra-tarjeta: 0 20px 45px rgba(27, 67, 50, 0.10);
+  --radio-lg: 18px;
+  --radio-md: 10px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  background-color: var(--beige-fondo);
+  color: var(--texto-oscuro);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}

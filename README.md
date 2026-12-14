@@ -1,153 +1,155 @@
 # AgroSmart
 
-Plataforma integral multi-finca para la administración, control operativo y trazabilidad de explotaciones agrícolas, con enfoque especializado en la gestión de cultivos, control de riego, inventarios, cosecha y comercialización.
+Plataforma multi-finca para la administración, el control operativo y la trazabilidad de explotaciones agrícolas: cultivos, riego, inventarios, cosecha y comercialización.
+
+> **Estado real:** el proyecto está en desarrollo. Hoy el backend ofrece ingreso de usuarios, creación y consulta de fincas, asignación de usuarios a fincas con un rol y separación de datos por finca. Todo lo demás está en diseño. Ver [Estado actual](#estado-actual-del-proyecto).
+
+**Rama de entrega:** `backend`
 
 ---
 
-## Descripción: ¿Qué problema resuelve el software?
+## Descripción: ¿Qué problema resuelve?
 
-En las explotaciones agrícolas tradicionales, la información operativa (riegos, fertilizaciones, siembras, análisis de suelo, consumo de insumos, producción y ventas) suele llevarse en cuadernos físicos, hojas de cálculo aisladas o registros informales. Esto provoca:
+En las explotaciones agrícolas tradicionales, la información operativa (riegos, fertilizaciones, siembras, análisis de suelo, consumo de insumos, producción y ventas) suele llevarse en cuadernos, hojas de cálculo aisladas o registros informales. Esto provoca:
 
-* **Pérdida de trazabilidad agronómica:** Dificultad para conocer el historial real de labores aplicadas sobre cada parcela y cultivo.
-* **Descontrol de inventarios:** Sobreutilización o desabastecimiento de insumos y semillas al no vincular las aplicaciones de campo y las recepciones de compra con el stock real.
-* **Vulnerabilidad y desorden multi-finca:** Falta de aislamiento entre distintas unidades productivas cuando un administrador o agrónomo gestiona varias fincas con diferentes niveles de responsabilidad.
-* **Interrupciones por baja conectividad:** Dependencia total de internet permanente en zonas rurales donde la señal es intermitente.
-* **Cálculos financieros propensos a error:** Liquidaciones manuales de ventas, facturas de compra, devoluciones y nómina de trabajadores de campo.
+* **Pérdida de trazabilidad agronómica:** es difícil conocer el historial real de labores por parcela y cultivo.
+* **Descontrol de inventarios:** sobreuso o falta de insumos y semillas.
+* **Desorden multi-finca:** falta de aislamiento entre fincas cuando una persona gestiona varias con distintas responsabilidades.
+* **Baja conectividad:** dependencia de internet en zonas rurales con señal intermitente.
+* **Cálculos financieros propensos a error:** liquidaciones, facturas y nómina manuales.
 
-**AgroSmart** centraliza y automatiza estos procesos bajo una arquitectura cliente-servidor segura, garantizando el aislamiento de datos por finca, el descuento atómico de existencias y la continuidad operativa en entornos rurales.
+**AgroSmart** busca centralizar estos procesos, garantizando el aislamiento de datos por finca. La separación por finca es lo que se construye primero.
 
----
+## Objetivo general
 
-## Objetivo General
-
-Desarrollar una solución web modular y multi-finca que permita administrar, controlar y auditar de manera organizada los procesos operativos, agronómicos, de inventario y comerciales de una explotación agrícola, asegurando la integridad de los datos y la trazabilidad completa desde la preparación del terreno hasta la comercialización de la cosecha.
+Desarrollar una solución web modular y multi-finca para administrar y auditar los procesos operativos, agronómicos, de inventario y comerciales de una explotación agrícola, con integridad de datos y trazabilidad desde la preparación del terreno hasta la comercialización.
 
 ---
 
-## Tecnologías Utilizadas
+## Estado actual del proyecto
 
-### Backend (API REST)
-* **Entorno de ejecución:** Node.js (v20 LTS)
-* **Framework web:** Express.js
-* **Base de datos y ODM:** MongoDB 7 (con soporte de *Replica Set* para transacciones ACID) + Mongoose
-* **Validación de esquemas:** Zod (prevención de inyección NoSQL y validación estricta de datos)
-* **Autenticación y Seguridad:** JSON Web Tokens (`jsonwebtoken`), `bcrypt`, `cookie-parser`, `helmet`, `express-rate-limit`, `cors`
-* **Reportes y Notificaciones:** `pdfkit` (exportación a PDF al vuelo), `exceljs` (exportación a Excel), `nodemailer` (recuperación de contraseñas)
-* **Documentación y Pruebas:** Swagger / OpenAPI (`swagger-ui-express`), Jest + Supertest, ESLint
+**Fase:** Etapa 1 en curso (base multi-finca y seguridad).
 
-### Frontend (Interfaz de Usuario)
-* **Framework:** Vue 3 (Composition API) + Vite
-* **Gestión de estado y enrutamiento:** Pinia + Vue Router
-* **Cliente HTTP:** Axios (con interceptores para renovación automática de tokens y manejo de errores)
+### Funciona hoy (backend, rama `backend`)
 
-### Infraestructura y Despliegue
-* **Entorno local:** Docker + Docker Compose (base de datos MongoDB local)
-* **Despliegue de pruebas:** Render (Web Service unificado) + MongoDB Atlas (Cluster M0)
+| Función | Ruta | Resultado |
+| :--- | :--- | :--- |
+| Estado del servidor y de la base de datos | `GET /api/health` | 200 con `db: connected`; 503 con `db: disconnected` si falla la conexión |
+| Inicio de sesión | `POST /api/auth/login` | 200 con token JWT; 401 si las credenciales son incorrectas |
+| Crear finca | `POST /api/fincas` | 201; quien la crea queda asignado como AdminFinca |
+| Consultar una finca | `GET /api/fincas/:id` | 401 sin token; 403 si el usuario no pertenece a la finca |
+
+Además:
+* Las contraseñas se guardan con hash bcrypt.
+* Un usuario puede estar asignado a una finca con un rol (colección `usuariofincas`).
+* `scripts/seed.js` carga usuarios, fincas y asignaciones de prueba.
+
+Las evidencias con capturas están en [`docs/Evidencias_Backend_AgroSmart.docx`](docs/Evidencias_Backend_AgroSmart.docx).
+
+### Próximas etapas
+
+* [ ] Terrenos y siembras (parcelas, cultivos, siembras).
+* [ ] Inventario (insumos, semillas, maquinaria).
+* [ ] Cosechas y producción.
+* [ ] Costos, ventas, facturas y nómina.
+* [ ] Reportes y trazabilidad.
+* [ ] Resto de la gestión de usuarios y permisos (RF-001 a RF-003): recuperación de contraseña, administración completa de usuarios y roles.
+* [ ] Frontend (Vue 3).
+* [ ] Despliegue de pruebas.
+
+### Diseño ya documentado (no implica que esté construido)
+
+* Requisitos y SRS: `docs/SRS/`, `docs/requisitos.md`
+* Reglas de negocio: `docs/reglas-de-negocio.md`
+* Matriz de roles y permisos: `docs/roles-y-permisos.md`
+* Decisiones de arquitectura: `docs/decisiones.md`
 
 ---
 
-## Estructura de Carpetas del Proyecto
+## Tecnologías
+
+**En uso en el backend:** Node.js, Express, MongoDB (MongoDB Atlas) con Mongoose, JSON Web Tokens, bcrypt y nodemon.
+
+**Previstas en el diseño, aún sin verificar su uso en el código:** Zod (validación), helmet, express-rate-limit y cors (seguridad), Swagger/OpenAPI, pdfkit y exceljs (reportes), nodemailer, Docker Compose con *Replica Set*, Vue 3 con Vite y Pinia (frontend) y despliegue en Render.
+
+---
+
+## Estructura de carpetas
+
+Estructura actual del backend (parcial):
 
 ```text
-cultivos-app/
-├── README.md                        # Guía general de instalación y arquitectura
-├── docker-compose.yml               # Base de datos MongoDB local con replica set (rs0)
-├── .gitignore                       # Exclusión de node_modules, .env y backend/public
-├── docs/                            # Documentación técnica y funcional del proyecto
-│   ├── SRS/                         # Especificaciones de requerimientos (RF y RNF)
-│   ├── decisiones.md                # Registro de decisiones de arquitectura (ADRs)
-│   ├── requisitos.md                # Requerimientos funcionales agrupados por módulo
-│   ├── reglas-de-negocio.md         # Catálogo centralizado de reglas de negocio
-│   ├── roles-y-permisos.md          # Matriz de control de acceso (RBAC)
-│   └── modelo-datos/                # Diagrama y diccionario de colecciones Mongoose
-├── backend/
-│   ├── package.json
-│   ├── .env.example                 # Plantilla de variables de entorno
-│   ├── public/                      # Compilado de Vue 3 en producción (ignorado en Git)
-│   ├── scripts/
-│   │   └── seed.js                  # Creación inicial de roles base y usuario SuperAdmin
-│   ├── src/
-│   │   ├── app.js                   # Configuración de Express, middlewares y rutas
-│   │   ├── server.js                # Conexión a MongoDB e inicio del servidor HTTP
-│   │   ├── config/                  # Variables de entorno, conexión DB y Swagger
-│   │   ├── middlewares/             # Auth JWT, contexto multi-finca, RBAC, Zod, auditoría y errores
-│   │   ├── services/                # Servicios compartidos (exportación PDF/Excel, correo)
-│   │   ├── utils/                   # Utilidades de respuesta, paginación y errores HTTP
-│   │   └── modules/                 # Módulos del dominio (routes, controller, service, schema, model)
-│   │       ├── auth/
-│   │       ├── fincas/
-│   │       ├── roles/
-│   │       ├── usuarios/
-│   │       ├── empleados/
-│   │       ├── parcelas/
-│   │       ├── proveedores/
-│   │       ├── insumos/
-│   │       ├── semillas/
-│   │       ├── maquinaria/
-│   │       ├── preparaciones/
-│   │       ├── analisis-suelo/
-│   │       ├── cultivos/
-│   │       ├── siembras/
-│   │       ├── riegos/
-│   │       ├── fertilizaciones/
-│   │       ├── plagas/
-│   │       ├── sustratos/
-│   │       ├── procesos/
-│   │       ├── produccion/
-│   │       ├── ventas/
-│   │       ├── facturas/
-│   │       ├── nomina/
-│   │       ├── tareas/
-│   │       ├── estadisticas/
-│   │       └── auditoria/
-│   └── tests/                       # Pruebas automatizadas de integración y reglas de negocio
-└── frontend/                        # Aplicación cliente Vue 3 + Vite
+backend/
+├── package.json
+├── .env.example            # Plantilla de variables de entorno
+├── scripts/
+│   └── seed.js             # Carga datos de prueba (usuarios, fincas y asignaciones)
+├── src/
+│   ├── app.js              # Configuración de Express y rutas
+│   ├── server.js           # Conexión a MongoDB e inicio del servidor
+│   ├── modules/            # Módulos del dominio (hoy: usuarios, parcelas)
+│   ├── routes/
+│   ├── services/
+│   ├── utils/
+│   └── validations/
+└── test/
+    └── auth-fincas.test.js # Pruebas de ingreso y permisos por finca
 ```
 
----
-
-## Requisitos para Ejecutar el Proyecto
-
-Antes de instalar el proyecto en tu entorno local, asegúrate de contar con:
-
-1. **Node.js:** Versión `20.19.0` o superior.
-2. **Gestor de paquetes:** `npm` (incluido con Node.js).
-3. **Docker y Docker Compose:** Necesarios para levantar MongoDB configurado como *Replica Set* (`rs0`), indispensable para ejecutar las transacciones atómicas de inventarios y ventas. *(Opcionalmente, puedes usar una URI de MongoDB Atlas).*
-4. **Git:** Para clonar el repositorio y gestionar ramas de trabajo.
-5. **Cliente HTTP:** Postman, Thunder Client o navegador web para probar los endpoints y la documentación en Swagger.
+Otras carpetas de la raíz del repositorio: `docs/` (documentación), `frontend/` (interfaz Vue 3 + Vite con login y paneles por rol) y `cultivos-app/` (`docker-compose.yml` local).
 
 ---
 
-## Instrucciones de Instalación y Ejecución
+## Requisitos
 
-### 1. Clonar el repositorio
+1. **Node.js:** Versión `20.19.0` o superior y `npm`.
+2. **Base de datos MongoDB:** MongoDB Atlas (cluster gratuito) o MongoDB local con Docker (`docker compose -f .\cultivos-app\docker-compose.yml up -d`).
+3. **Git.**
+4. **Cliente HTTP:** Thunder Client, Postman o curl.
+
+---
+
+## Instalación y ejecución
+
+### 1. Clonar el repositorio y cambiar a la rama de entrega
 ```powershell
 git clone <URL_DEL_REPOSITORIO>
 cd AGROSMART
+git checkout Backend
+cd Backend
 ```
 
-### 2. Levantar la base de datos local con Docker
-Inicia el contenedor de MongoDB con soporte de transacciones:
-```powershell
-docker compose -f .\cultivos-app\docker-compose.yml up -d
-```
-
-### 3. Configurar variables de entorno del backend
+### 2. Configurar variables de entorno
 Crea el archivo `.env` a partir de la plantilla si todavía no existe:
 ```powershell
-cd .\Backend
 Copy-Item .env.example .env
 ```
-Edita `Backend/.env` con tu URI de MongoDB y un `JWT_SECRET` aleatorio y seguro. No uses las claves de ejemplo en producción ni compartas el archivo `.env`.
+Edita `Backend/.env` con tu URI de MongoDB y un `JWT_SECRET` aleatorio y seguro (no uses claves de ejemplo en producción ni subas `.env` al repositorio):
+```env
+PORT=3000
+MONGODB_URI=mongodb+srv://<usuario>:<clave>@<cluster>.mongodb.net/agrosmart
+JWT_SECRET=<clave_de_prueba>
+JWT_REFRESH_SECRET=<clave_de_prueba>
+NODE_ENV=development
+```
+Para una base local, usa `mongodb://localhost:27017/agrosmart`. El archivo `.env` está en `.gitignore`.
 
-### 4. Instalar dependencias y ejecutar el servidor
+### 3. Instalar dependencias, inicializar roles y ejecutar el servidor
 ```powershell
 npm install
 npm run init-roles
 npm run dev
 ```
 El servidor quedará escuchando en `http://localhost:3000`.
-* **Verificación de salud:** `GET http://localhost:3000/api/health`
+
+### 4. Verificar
+`GET http://localhost:3000/api/health` debe responder:
+```json
+{ "ok": true, "service": "AgroSmart API", "db": "connected" }
+```
+
+**Si la conexión a MongoDB falla** (por ejemplo, si `MONGODB_URI` no empieza por `mongodb://` o `mongodb+srv://`), el servidor sigue activo en modo degradado, muestra el error en la consola y `/api/health` responde 503 con `"db": "disconnected"`. Corrige `MONGODB_URI` y reinicia.
+
 ### Autenticación y fincas
 
 Ejecuta `npm run init-roles` una vez en cada base de datos antes de usar las rutas protegidas. Crea los roles base ausentes sin modificar roles existentes. Las asignaciones de `Backend` conservan sus campos `usuario`, `finca` y `rol`; el nombre del rol debe corresponder a un documento activo en `roles`.
@@ -180,28 +182,72 @@ Las pruebas crean y eliminan una base de datos temporal con nombre aleatorio. Pa
 
 ---
 
-## Integrantes del Equipo
+## Usuarios de prueba (creados por el seed)
 
-Programa: **Tecnólogo en Análisis y Desarrollo de Software — SENA**
-
-| Nombre Completo | Rol Inicial Asignado | Usuario GitHub |
+| Usuario | Contraseña | Finca y rol |
 | :--- | :--- | :--- |
-| *[Nombre Integrante 1]* | Base de datos, modelos Mongoose y migraciones | `@usuario1` |
-| *[Nombre Integrante 2]* | Seguridad, autenticación JWT y middlewares RBAC | `@usuario2` |
-| *[Nombre Integrante 3]* | Servicios, reglas de negocio y transacciones | `@usuario3` |
-| *[Nombre Integrante 4]* | Rutas, controladores, validaciones Zod y Swagger | `@usuario4` |
-| *[Nombre Integrante 5]* | Pruebas automatizadas (Jest/Supertest) y despliegue | `@usuario5` |
+| `admin@agrosmart.test` | `Password123*` | SuperAdmin |
+| `carlos@agrosmart.test` | `Password123*` | Finca El Mirador, AdminFinca |
+| `ana@agrosmart.test` | `Password123*` | Finca La Esperanza, Agrónomo |
 
-*(Los roles técnicos rotan al finalizar cada etapa de desarrollo según la metodología de trabajo del equipo).*
+Son datos de prueba. No uses estas contraseñas en ningún entorno real.
 
 ---
 
-## Estado Actual del Proyecto
+## Cómo probar
 
-**Fase actual:** **Etapa 0 (Preparación y Arquitectura) completada / Iniciando Etapa 1 (Base Multi-Finca y Seguridad).**
+Para las rutas protegidas, envía la cabecera `Authorization: Bearer <token>`.
 
-* [x] **Análisis y depuración del SRS:** Requerimientos funcionales (107 originales + 14 nuevos) y no funcionales rectificados y priorizados.
-* [x] **Documentación de arquitectura:** Decisiones técnicas (`docs/decisiones.md`), reglas de negocio (`docs/reglas-de-negocio.md`) y matriz de roles (`docs/roles-y-permisos.md`) aprobadas.
-* [x] **Modelo de datos NoSQL:** Diseño de colecciones, referencias e índices compuestos para MongoDB definido.
-* [ ] **Etapa 1 en curso:** Implementación del núcleo multi-finca (`Fincas`, `UsuariosFincas`), autenticación unificada, manejo de sesiones y despliegue inicial en Render.
-* [ ] **Etapas 2 a 8:** Pendientes de construcción modular progresiva según cronograma.
+**1. Ingreso correcto**
+```
+POST /api/auth/login
+{ "email": "carlos@agrosmart.test", "password": "Password123*" }
+→ 200 { "ok": true, "message": "Inicio de sesión exitoso", "token": "<jwt>" }
+```
+
+**2. Ingreso incorrecto**
+```
+POST /api/auth/login
+{ "email": "carlos@agrosmart.test", "password": "ClaveIncorrecta123" }
+→ 401 { "ok": false, "message": "Credenciales inválidas" }
+```
+
+**3. Consulta de finca sin sesión**
+```
+GET /api/fincas/:id
+→ 401 { "ok": false, "message": "Acceso denegado: token de sesión no proporcionado" }
+```
+
+**4. Consulta de una finca a la que el usuario no pertenece** (por ejemplo, Carlos sobre Finca La Esperanza)
+```
+GET /api/fincas/:id
+→ 403 { "ok": false, "message": "Acceso denegado: no perteneces a esta finca" }
+```
+
+**5. Consulta de la finca asignada** (por ejemplo, Carlos sobre Finca El Mirador)
+```
+GET /api/fincas/:id
+→ 200 con los datos de la finca
+```
+
+**Pruebas automatizadas:** el archivo `test/auth-fincas.test.js` cubre el ingreso y los permisos por finca. Ver [Siguientes pasos](#siguientes-pasos).
+
+---
+
+## Permisos y asignaciones
+
+* Todas las rutas de fincas exigen sesión.
+* Un usuario solo puede consultar las fincas a las que está asignado.
+* Quien crea una finca queda asignado como AdminFinca.
+* Las asignaciones usuario–finca–rol se crean hoy de dos formas: automáticamente al crear una finca (el creador queda como AdminFinca, probado con el SuperAdmin) y con el script `scripts/seed.js` para los datos de prueba.
+* La ruta para asignar usuarios adicionales a una finca está prevista como siguiente paso.
+
+---
+
+## Siguientes pasos
+
+| Actividad | Estado | Siguiente paso |
+| :--- | :--- | :--- |
+| Pruebas automatizadas (`test/auth-fincas.test.js`) | Archivo de pruebas creado | Ejecutarlas y documentar el comando y su resultado |
+| Ruta para asignar usuarios adicionales a una finca | Previsto | Implementarla y definir qué rol puede usarla |
+| Módulos del SRS (terrenos y siembras, inventario, cosechas, costos, reportes, trazabilidad) | Previsto | Construirlos en las siguientes etapas |
